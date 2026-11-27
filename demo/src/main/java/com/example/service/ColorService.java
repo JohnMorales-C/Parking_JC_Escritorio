@@ -17,7 +17,7 @@ public class ColorService {
      *
      * @return Lista de colores
      */
-    public List<Color> listar() {
+    public List<Color> listar() { com.example.security.Sesion.exigir();
         return dao.listar();
     }
 
@@ -27,7 +27,7 @@ public class ColorService {
      *
      * @return Lista de colores
      */
-    public List<Color> listarColores() {
+    public List<Color> listarColores() { com.example.security.Sesion.exigir();
         return listar();
     }
 }

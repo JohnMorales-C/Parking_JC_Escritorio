@@ -12,6 +12,15 @@ public class Ingreso {
     private double tiempoHoras;
     private double total;
     private int idMetodo;
+    private String metodoPago;
+    public String getMetodoPago() {return metodoPago;}
+    public void setMetodoPago(String metodoPago) {this.metodoPago=metodoPago;}
+    private int idTarifa;
+    private CobroHistorico cobroHistorico;
+    public CobroHistorico getCobroHistorico() { return cobroHistorico; }
+    public void setCobroHistorico(CobroHistorico value) { cobroHistorico=value; }
+    public int getIdTarifa() { return idTarifa; }
+    public void setIdTarifa(int idTarifa) { this.idTarifa = idTarifa; }
 
     public int getIdIngreso() { return idIngreso; }
     public void setIdIngreso(int idIngreso) { this.idIngreso = idIngreso; }

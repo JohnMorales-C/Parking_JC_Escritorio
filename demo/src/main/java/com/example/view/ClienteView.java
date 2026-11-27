@@ -13,7 +13,7 @@ import java.util.List;
  * Extiende JPanel para ser embebida en MainView.
  * Proporciona funcionalidad para crear, listar, actualizar y eliminar clientes.
  */
-public class ClienteView extends JPanel {
+public class ClienteView extends VistaGestion {
 
     private JTextField txtNombre;
     private JTextField txtDocumento;
@@ -29,12 +29,11 @@ public class ClienteView extends JPanel {
     private int clienteSeleccionado = -1;
 
     public ClienteView() {
-        controller = new ClienteController();
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-        setBackground(Color.WHITE);
+        this(new ClienteController());
+    }
 
-        // Panel superior: Formulario
+    ClienteView(ClienteController controller) {
+        this.controller = controller;
         add(crearPanelFormulario(), BorderLayout.NORTH);
 
         // Panel central: Tabla de clientes
@@ -50,49 +49,30 @@ public class ClienteView extends JPanel {
      * @return Panel con los campos de formulario
      */
     private JPanel crearPanelFormulario() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new GridLayout(5, 2, 10, 10));
-        panel.setBorder(BorderFactory.createTitledBorder("Registrar/Actualizar Cliente"));
-        panel.setBackground(Color.WHITE);
-
-        panel.add(new JLabel("Nombre:"));
+        JPanel formulario = TemaVisual.tarjeta();
+        formulario.add(TemaVisual.titulo("Registrar / actualizar cliente"), BorderLayout.NORTH);
+        JPanel campos = rejilla(2);
         txtNombre = new JTextField();
-        panel.add(txtNombre);
-
-        panel.add(new JLabel("Documento:"));
         txtDocumento = new JTextField();
-        panel.add(txtDocumento);
-
-        panel.add(new JLabel("Teléfono:"));
         txtTelefono = new JTextField();
-        panel.add(txtTelefono);
-
-        panel.add(new JLabel("Correo:"));
         txtCorreo = new JTextField();
-        panel.add(txtCorreo);
-
-        // Panel de botones
-        JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
-        panelBotones.setBackground(Color.WHITE);
-
+        campos.add(TemaVisual.campo("Nombre", txtNombre));
+        campos.add(TemaVisual.campo("Documento", txtDocumento));
+        campos.add(TemaVisual.campo("Teléfono", txtTelefono));
+        campos.add(TemaVisual.campo("Correo", txtCorreo));
         btnGuardar = new JButton("Guardar");
         btnLimpiar = new JButton("Limpiar");
         btnActualizar = new JButton("Actualizar");
         btnEliminar = new JButton("Eliminar");
-
+        TemaVisual.accionPrincipal(btnGuardar);
+        TemaVisual.accionDestructiva(btnEliminar);
         btnGuardar.addActionListener(e -> guardarCliente());
         btnLimpiar.addActionListener(e -> limpiar());
         btnActualizar.addActionListener(e -> actualizarCliente());
         btnEliminar.addActionListener(e -> eliminarCliente());
-
-        panelBotones.add(btnGuardar);
-        panelBotones.add(btnLimpiar);
-        panelBotones.add(btnActualizar);
-        panelBotones.add(btnEliminar);
-
-        panel.add(panelBotones);
-
-        return panel;
+        formulario.add(campos, BorderLayout.CENTER);
+        formulario.add(acciones(btnGuardar, btnLimpiar, btnActualizar, btnEliminar), BorderLayout.SOUTH);
+        return formulario;
     }
 
     /**
@@ -101,21 +81,14 @@ public class ClienteView extends JPanel {
      * @return Panel con la tabla
      */
     private JPanel crearPanelTabla() {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createTitledBorder("Clientes Registrados"));
-        panel.setBackground(Color.WHITE);
-
         // Crear tabla
         String[] columnas = {"ID", "Nombre", "Documento", "Teléfono", "Correo"};
-        modeloTabla = new DefaultTableModel(columnas, 0);
+        modeloTabla = TemaVisual.modeloConsulta(columnas, 0);
         tablaClientes = new JTable(modeloTabla);
         tablaClientes.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tablaClientes.getSelectionModel().addListSelectionListener(e -> cargarClienteSeleccionado());
 
-        JScrollPane scrollPane = new JScrollPane(tablaClientes);
-        panel.add(scrollPane, BorderLayout.CENTER);
-
-        return panel;
+        return listadoResponsable("Clientes registrados",tablaClientes,"cliente",()->((Number)tablaClientes.getModel().getValueAt(tablaClientes.convertRowIndexToModel(tablaClientes.getSelectedRow()),0)).intValue(), 60, 180, 130, 130, 220);
     }
 
     /**
@@ -242,17 +215,20 @@ public class ClienteView extends JPanel {
     private void cargarClienteSeleccionado() {
         int fila = tablaClientes.getSelectedRow();
         if (fila >= 0) {
+            fila = tablaClientes.convertRowIndexToModel(fila);
             clienteSeleccionado = (int) modeloTabla.getValueAt(fila, 0);
             txtNombre.setText((String) modeloTabla.getValueAt(fila, 1));
             txtDocumento.setText((String) modeloTabla.getValueAt(fila, 2));
             txtTelefono.setText((String) modeloTabla.getValueAt(fila, 3));
             txtCorreo.setText((String) modeloTabla.getValueAt(fila, 4));
-        }
+        } else { clienteSeleccionado = -1; }
     }
 
     /**
      * Carga todos los clientes desde la base de datos.
      */
+    public void refrescar() { cargarClientes(); }
+
     private void cargarClientes() {
         modeloTabla.setRowCount(0);
         List<Cliente> clientes = controller.listarClientes();

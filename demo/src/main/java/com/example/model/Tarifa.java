@@ -4,6 +4,9 @@ package com.example.model;
  * Modelo de Tarifa.
  */
 public class Tarifa {
+    private boolean utilizada;
+    public boolean isUtilizada(){return utilizada;}
+    public void setUtilizada(boolean value){utilizada=value;}
 
     private int idTarifa;
     private String codigoTarifa;

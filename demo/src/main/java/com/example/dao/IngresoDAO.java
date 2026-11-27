@@ -2,169 +2,95 @@ package com.example.dao;
 
 import com.example.config.ConexionDB;
 import com.example.model.Ingreso;
-
+import com.example.model.Tarifa;
 import java.sql.*;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.Duration;
+import java.util.*;
 
-/**
- * DAO para la entidad Ingreso.
- * Implementa operaciones CRUD usando procedimientos almacenados.
- */
 public class IngresoDAO {
+    private final java.util.function.Supplier<Connection> conexiones;
+    public IngresoDAO() { this(ConexionDB::conectar); }
+    IngresoDAO(java.util.function.Supplier<Connection> conexiones) { this.conexiones = conexiones; }
 
-    /**
-     * Registra el ingreso de un vehículo usando sp_registrar_ingreso.
-     */
     public boolean registrarIngreso(Ingreso i) {
-        try {
-            Connection conn = ConexionDB.conectar();
-            if (conn == null) return false;
-
-            String sql = "{CALL sp_registrar_ingreso(?,?,?,?)}";
-            CallableStatement cs = conn.prepareCall(sql);
-
-            cs.setInt(1, i.getIdVehiculo());
-            cs.setInt(2, i.getIdEspacio());
-            cs.setInt(3, i.getIdUsuario());
-            cs.setTimestamp(4, Timestamp.valueOf(i.getFechaEntrada()));
-
-            cs.execute();
-
-            cs.close();
-            conn.close();
-
-            System.out.println("Ingreso registrado correctamente");
-            return true;
-
-        } catch (Exception e) {
-            System.out.println("Error al registrar ingreso: " + e.getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Registra la salida de un vehículo.
-     */
-    public boolean registrarSalida(int idIngreso, LocalDateTime fechaSalida, double total) {
-        try {
-            Connection conn = ConexionDB.conectar();
-            if (conn == null) return false;
-
-            String sql = "{CALL sp_registrar_salida(?,?,?)}";
-            CallableStatement cs = conn.prepareCall(sql);
-
-            cs.setInt(1, idIngreso);
-            cs.setTimestamp(2, Timestamp.valueOf(fechaSalida));
-            cs.setDouble(3, total);
-
-            cs.execute();
-
-            cs.close();
-            conn.close();
-
-            System.out.println("Salida registrada correctamente");
-            return true;
-
-        } catch (Exception e) {
-            System.out.println("Error al registrar salida: " + e.getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Obtiene el ingreso activo de un vehículo.
-     */
-    public Ingreso obtenerIngresoActivo(int idVehiculo) {
-
-        Ingreso i = null;
-
-        try {
-            Connection conn = ConexionDB.conectar();
-            if (conn == null) return null;
-
-            String sql = "SELECT * FROM ingreso WHERE id_vehiculo = ? AND fecha_salida IS NULL LIMIT 1";
-
-            PreparedStatement ps = conn.prepareStatement(sql);
-            ps.setInt(1, idVehiculo);
-
-            ResultSet rs = ps.executeQuery();
-
-            if (rs.next()) {
-
-                i = new Ingreso();
-
-                i.setIdIngreso(rs.getInt("id_ingreso"));
-                i.setIdVehiculo(rs.getInt("id_vehiculo"));
-                i.setIdEspacio(rs.getInt("id_espacio"));
-                i.setIdUsuario(rs.getInt("id_usuario"));
-                i.setFechaEntrada(
-                        rs.getTimestamp("fecha_entrada").toLocalDateTime()
-                );
+        // La rutina controla la transacción y los bloqueos, incluso para clientes externos.
+        try(Connection c=conexiones.get()) {
+            if(c==null) throw new IllegalStateException("No se pudo conectar a la base de datos.");
+            try(CallableStatement s=c.prepareCall("{CALL sp_registrar_ingreso(?,?,?,?)}")) {
+                s.setInt(1,i.getIdVehiculo()); s.setInt(2,i.getIdEspacio()); s.setInt(3,i.getIdUsuario());
+                s.setTimestamp(4,Timestamp.valueOf(i.getFechaEntrada().withNano(0))); s.execute(); return true;
             }
-
-            rs.close();
-            ps.close();
-            conn.close();
-
-        } catch (Exception e) {
-            System.out.println("Error al obtener ingreso activo: " + e.getMessage());
-        }
-
-        return i;
+        } catch(SQLException e) { throw ErrorDatos.convertir(e); }
     }
 
-    /**
-     * Lista todos los ingresos.
-     */
+    public boolean registrarSalida(int idIngreso, LocalDateTime fecha, int idTarifa, int idMetodo) {
+        return registrarSalida(idIngreso,fecha,idTarifa,idMetodo,null);
+    }
+    public boolean registrarSalida(int idIngreso, LocalDateTime fecha, int idTarifa, int idMetodo,Double totalEsperado) {
+        try(Connection c=conexiones.get()) {
+            if(c==null) throw new IllegalStateException("No se pudo conectar a la base de datos.");
+            try(CallableStatement s=c.prepareCall("{CALL sp_registrar_salida_cotizada(?,?,?,?,?)}")) {
+                s.setInt(1,idIngreso); s.setTimestamp(2,Timestamp.valueOf(fecha)); s.setInt(3,idTarifa);
+                s.setInt(4,idMetodo);
+                if(totalEsperado==null)s.setNull(5,Types.DECIMAL);else s.setBigDecimal(5,java.math.BigDecimal.valueOf(totalEsperado).setScale(2,java.math.RoundingMode.HALF_UP));
+                s.execute(); return true;
+            }
+        } catch(SQLException e) { throw ErrorDatos.convertir(e); }
+    }
+
     public List<Ingreso> listar() {
-
-        List<Ingreso> ingresos = new ArrayList<>();
-
-        try {
-
-            Connection conn = ConexionDB.conectar();
-            if (conn == null) return ingresos;
-
-            String sql = "SELECT * FROM ingreso";
-
-            PreparedStatement ps = conn.prepareStatement(sql);
-
-            ResultSet rs = ps.executeQuery();
-
-            while (rs.next()) {
-
-                Ingreso i = new Ingreso();
-
-                i.setIdIngreso(rs.getInt("id_ingreso"));
-                i.setIdVehiculo(rs.getInt("id_vehiculo"));
-                i.setIdEspacio(rs.getInt("id_espacio"));
-                i.setIdUsuario(rs.getInt("id_usuario"));
-
-                i.setFechaEntrada(
-                        rs.getTimestamp("fecha_entrada").toLocalDateTime()
-                );
-
-                Timestamp fechaSalida = rs.getTimestamp("fecha_salida");
-
-                if (fechaSalida != null) {
-                    i.setFechaSalida(fechaSalida.toLocalDateTime());
+        return consultar("{CALL sp_listar_ingresos()}", null);
+    }
+    public Ingreso obtener(int id) {
+        return consultar("{CALL sp_obtener_ingreso(?)}",id).stream().findFirst().orElse(null);
+    }
+    public Ingreso obtenerIngresoActivo(int idVehiculo) {
+        return consultar("{CALL sp_obtener_ingreso_activo(?)}",idVehiculo).stream().findFirst().orElse(null);
+    }
+    private List<Ingreso> consultar(String sql,Integer id) {
+        try(Connection c=conexiones.get()) {
+            if(c==null) throw new IllegalStateException("No se pudo consultar los movimientos.");
+            try(CallableStatement s=c.prepareCall(sql)) {
+                if(id!=null) s.setInt(1,id);
+                try(ResultSet r=s.executeQuery()) {
+                    List<Ingreso> lista=new ArrayList<>();
+                    while(r.next()) {
+                        Ingreso i=new Ingreso();
+                        i.setIdIngreso(r.getInt("id_ingreso")); i.setIdVehiculo(r.getInt("id_vehiculo"));
+                        i.setIdEspacio(r.getInt("id_espacio")); i.setIdUsuario(r.getInt("id_usuario"));
+                        i.setFechaEntrada(r.getTimestamp("fecha_entrada").toLocalDateTime());
+                        Timestamp salida=r.getTimestamp("fecha_salida");
+                        if(salida!=null) i.setFechaSalida(salida.toLocalDateTime());
+                        i.setTiempoHoras(salida==null ? Math.max(0,Duration.between(i.getFechaEntrada(),LocalDateTime.now()).toMinutes()/60.0) : r.getDouble("tiempo_horas"));
+                        i.setTotal(r.getDouble("total")); i.setIdTarifa(r.getInt("id_tarifa"));
+                        i.setIdMetodo(r.getInt("id_metodo"));i.setMetodoPago(r.getString("metodo_pago"));
+                        if(r.getString("historico_codigo")!=null)i.setCobroHistorico(new com.example.model.CobroHistorico(r.getString("historico_codigo"),r.getInt("historico_anio"),r.getString("historico_tipo"),r.getInt("historico_horas_base"),r.getBigDecimal("historico_valor_base"),r.getBigDecimal("historico_adicional"),r.getLong("historico_minutos"),r.getString("historico_usuario"),r.getString("historico_placa"),r.getString("historico_vehiculo"),r.getString("historico_regla")));
+                        lista.add(i);
+                    }
+                    return lista;
                 }
-
-                i.setTotal(rs.getDouble("total"));
-
-                ingresos.add(i);
             }
-
-            rs.close();
-            ps.close();
-            conn.close();
-
-        } catch (Exception e) {
-            System.out.println("Error al listar ingresos: " + e.getMessage());
-        }
-
-        return ingresos;
+        } catch(SQLException e) { throw ErrorDatos.convertir(e); }
+    }
+    public List<Tarifa> tarifasParaSalida(int idIngreso) {
+        try(Connection c=conexiones.get()) {
+            if(c==null) throw new IllegalStateException("No se pudo consultar las tarifas.");
+            try(CallableStatement s=c.prepareCall("{CALL sp_listar_tarifas_salida(?)}")) {
+                s.setInt(1,idIngreso);
+                try(ResultSet r=s.executeQuery()) {
+                    List<Tarifa> lista=new ArrayList<>();
+                    while(r.next()) {
+                        Tarifa t=new Tarifa(); t.setIdTarifa(r.getInt("id_tarifa"));
+                        t.setCodigoTarifa(r.getString("codigo_tarifa")); t.setAnio(r.getInt("anio"));
+                        t.setIdTipo(r.getInt("id_tipo")); t.setTipoCobro(r.getString("tipo_cobro"));
+                        t.setHorasBase(r.getInt("horas_base")); t.setValorBase(r.getDouble("valor_base"));
+                        t.setValorHoraAdicional(r.getDouble("valor_hora_adicional")); t.setEstado(r.getString("estado"));
+                        t.setDescripcion(r.getString("descripcion")); lista.add(t);
+                    }
+                    return lista;
+                }
+            }
+        } catch(SQLException e) { throw ErrorDatos.convertir(e); }
     }
 }

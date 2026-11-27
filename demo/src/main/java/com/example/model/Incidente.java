@@ -8,6 +8,12 @@ public class Incidente {
     private String tipo;
     private String descripcion;
     private LocalDateTime fecha;
+    private String placa;
+    private LocalDateTime fechaEntrada;
+    public String getPlaca() {return placa;}
+    public void setPlaca(String placa) {this.placa=placa;}
+    public LocalDateTime getFechaEntrada() {return fechaEntrada;}
+    public void setFechaEntrada(LocalDateTime fechaEntrada) {this.fechaEntrada=fechaEntrada;}
 
     public int getIdIncidente() { return idIncidente; }
     public void setIdIncidente(int idIncidente) { this.idIncidente = idIncidente; }

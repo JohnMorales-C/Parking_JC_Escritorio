@@ -28,12 +28,16 @@ public class IngresoController {
      *
      * @param idIngreso ID del ingreso
      * @param fechaSalida Fecha y hora de salida
-     * @param total Total a pagar
+     * @param idTarifa Tarifa seleccionada para el cálculo de salida
      * @return true si la operación fue exitosa
      */
-    public boolean registrarSalida(int idIngreso, LocalDateTime fechaSalida, double total) {
-        return service.registrarSalida(idIngreso, fechaSalida, total);
+    public boolean registrarSalida(int idIngreso, LocalDateTime fechaSalida, int idTarifa,int idMetodo) {
+        return service.registrarSalida(idIngreso, fechaSalida, idTarifa,idMetodo);
     }
+    public boolean registrarSalida(int idIngreso, LocalDateTime fechaSalida, int idTarifa,int idMetodo,double totalEsperado) {
+        return service.registrarSalida(idIngreso,fechaSalida,idTarifa,idMetodo,totalEsperado);
+    }
+    public java.util.List<com.example.model.MetodoPago> metodosPagoActivos() {return new com.example.service.MetodoPagoService().activos();}
 
     /**
      * Lista todos los ingresos.
@@ -54,8 +58,6 @@ public class IngresoController {
         return service.obtenerIngresoActivo(idVehiculo);
     }
 
-    public void salida(int int1, int int2) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'salida'");
-    }
+    public java.util.List<com.example.model.Tarifa> tarifasParaSalida(int idIngreso) { return service.tarifasParaSalida(idIngreso); }
+    public Ingreso obtener(int idIngreso) { return service.obtener(idIngreso); }
 }

@@ -9,6 +9,10 @@ import com.example.service.*;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import java.text.Normalizer;
+import java.util.Locale;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -20,15 +24,22 @@ import java.util.List;
 /**
  * VehiculoView - Vista para gestión de vehículos.
  */
-public class VehiculoView extends JPanel {
+public class VehiculoView extends VistaGestion {
 
     private JTextField txtPlaca;
 
     private JComboBox<ClienteWrapper> comboCliente;
+    private JTextField txtBuscarCliente;
+    private JLabel resumenClientes;
+    private List<ClienteWrapper> clientesDisponibles = List.of();
     private JComboBox<TipoVehiculoWrapper> comboTipo;
     private JComboBox<MarcaWrapper> comboMarca;
     private JComboBox<ColorWrapper> comboColor;
     private JComboBox<EstadoVehiculoWrapper> comboEstado;
+    private JTextField txtOtraMarca;
+    private JTextField txtOtroColor;
+    private JPanel otraMarcaPanel;
+    private JPanel otroColorPanel;
 
     private JButton btnGuardar;
     private JButton btnLimpiar;
@@ -49,25 +60,22 @@ public class VehiculoView extends JPanel {
     private EstadoVehiculoService estadoService;
 
     private int vehiculoSeleccionado = -1;
+    private List<Vehiculo> vehiculos = List.of();
 
     public VehiculoView() {
+        this(new VehiculoController(), new ClienteController(), new TipoVehiculoService(),
+                new MarcaService(), new ColorService(), new EstadoVehiculoService());
+    }
 
-        controller = new VehiculoController();
-
-        clienteController = new ClienteController();
-
-        tipoService = new TipoVehiculoService();
-        marcaService = new MarcaService();
-        colorService = new ColorService();
-        estadoService = new EstadoVehiculoService();
-
-        setLayout(new BorderLayout(10, 10));
-
-        setBorder(
-                BorderFactory.createEmptyBorder(15, 15, 15, 15)
-        );
-
-        setBackground(java.awt.Color.WHITE);
+    VehiculoView(VehiculoController controller, ClienteController clienteController,
+                 TipoVehiculoService tipoService, MarcaService marcaService,
+                 ColorService colorService, EstadoVehiculoService estadoService) {
+        this.controller = controller;
+        this.clienteController = clienteController;
+        this.tipoService = tipoService;
+        this.marcaService = marcaService;
+        this.colorService = colorService;
+        this.estadoService = estadoService;
 
         add(crearFormulario(), BorderLayout.NORTH);
 
@@ -76,104 +84,85 @@ public class VehiculoView extends JPanel {
         cargarVehiculos();
     }
 
-private JPanel crearFormulario() {
-
-    // PANEL PRINCIPAL
-    JPanel panel = new JPanel(new BorderLayout(10, 10));
-    panel.setBorder(
-            BorderFactory.createTitledBorder("Registrar / Actualizar Vehículo")
-    );
-    panel.setBackground(java.awt.Color.WHITE);
-
-    // =========================
-    // PANEL DE CAMPOS
-    // =========================
-    JPanel campos = new JPanel(new GridLayout(6, 2, 10, 10));
-    campos.setBackground(java.awt.Color.WHITE);
-
-    // Placa
-    campos.add(new JLabel("Placa:"));
-    txtPlaca = new JTextField();
-    campos.add(txtPlaca);
-
-    // Cliente
-    campos.add(new JLabel("Cliente:"));
-    comboCliente = new JComboBox<>();
-    cargarClientes();
-    campos.add(comboCliente);
-
-    // Tipo
-    campos.add(new JLabel("Tipo:"));
-    comboTipo = new JComboBox<>();
-    cargarTipos();
-    campos.add(comboTipo);
-
-    // Marca
-    campos.add(new JLabel("Marca:"));
-    comboMarca = new JComboBox<>();
-    cargarMarcas();
-    campos.add(comboMarca);
-
-    // Color
-    campos.add(new JLabel("Color:"));
-    comboColor = new JComboBox<>();
-    cargarColores();
-    campos.add(comboColor);
-
-    // Estado
-    campos.add(new JLabel("Estado:"));
-    comboEstado = new JComboBox<>();
-    cargarEstados();
-    campos.add(comboEstado);
-
-    // =========================
-    // PANEL DE BOTONES
-    // =========================
-    JPanel botones = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
-    botones.setBackground(java.awt.Color.WHITE);
-
-    btnGuardar = new JButton("Guardar");
-    btnLimpiar = new JButton("Limpiar");
-    btnActualizar = new JButton("Actualizar");
-    btnEliminar = new JButton("Eliminar");
-    btnRecargar = new JButton("Recargar");
-
-    // Tamaño uniforme
-    Dimension size = new Dimension(130, 35);
-
-    btnGuardar.setPreferredSize(size);
-    btnLimpiar.setPreferredSize(size);
-    btnActualizar.setPreferredSize(size);
-    btnEliminar.setPreferredSize(size);
-    btnRecargar.setPreferredSize(size);
-
-    botones.add(btnGuardar);
-    botones.add(btnLimpiar);
-    botones.add(btnActualizar);
-    botones.add(btnEliminar);
-    botones.add(btnRecargar);
-
-    // eventos
-    btnGuardar.addActionListener(e -> guardarVehiculo());
-    btnLimpiar.addActionListener(e -> limpiar());
-    btnActualizar.addActionListener(e -> actualizarVehiculo());
-    btnEliminar.addActionListener(e -> eliminarVehiculo());
-    btnRecargar.addActionListener(e -> refrescarCombos());
-
-    // =========================
-    // ARMADO FINAL
-    // =========================
-    panel.add(campos, BorderLayout.CENTER);
-    panel.add(botones, BorderLayout.SOUTH);
-
-    return panel;
-}
+    private JPanel crearFormulario() {
+        JPanel panel = TemaVisual.tarjeta();
+        panel.add(TemaVisual.titulo("Registrar / actualizar vehículo"), BorderLayout.NORTH);
+        JPanel campos = rejilla(2);
+        txtPlaca = new JTextField();
+        comboCliente = new JComboBox<>();
+        txtBuscarCliente = new JTextField();
+        txtBuscarCliente.setName("buscar-cliente");
+        txtBuscarCliente.putClientProperty("JTextField.placeholderText", "Nombre o documento");
+        txtBuscarCliente.getAccessibleContext().setAccessibleName("Buscar cliente por nombre o documento");
+        resumenClientes = new JLabel();
+        resumenClientes.setName("resultados-clientes");
+        txtBuscarCliente.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { filtrarClientes(); }
+            public void removeUpdate(DocumentEvent e) { filtrarClientes(); }
+            public void changedUpdate(DocumentEvent e) { filtrarClientes(); }
+        });
+        comboTipo = new JComboBox<>();
+        comboMarca = new JComboBox<>();
+        comboColor = new JComboBox<>();
+        comboEstado = new JComboBox<>();
+        txtOtraMarca = new JTextField();
+        txtOtraMarca.setName("otra-marca");
+        txtOtroColor = new JTextField();
+        txtOtroColor.setName("otro-color");
+        cargarClientes();
+        cargarTipos();
+        cargarMarcas();
+        cargarColores();
+        cargarEstados();
+        JPanel seleccionCliente = new JPanel(new BorderLayout(0, 12));
+        seleccionCliente.setOpaque(false);
+        JPanel filtroCliente=new JPanel(new BorderLayout(0,5));filtroCliente.setOpaque(false);
+        filtroCliente.add(txtBuscarCliente,BorderLayout.CENTER);filtroCliente.add(resumenClientes,BorderLayout.SOUTH);
+        seleccionCliente.add(TemaVisual.campo("Buscar cliente por nombre o documento",filtroCliente),BorderLayout.NORTH);
+        seleccionCliente.add(TemaVisual.campo("Cliente (nombre y documento)",comboCliente),BorderLayout.CENTER);
+        JPanel marcaControl = new JPanel(new BorderLayout(0, 5));
+        marcaControl.setOpaque(false);
+        marcaControl.add(comboMarca, BorderLayout.NORTH);
+        otraMarcaPanel = TemaVisual.campo("Especifica la marca (máximo 50 caracteres)", txtOtraMarca);
+        marcaControl.add(otraMarcaPanel, BorderLayout.CENTER);
+        JPanel colorControl = new JPanel(new BorderLayout(0, 5));
+        colorControl.setOpaque(false);
+        colorControl.add(comboColor, BorderLayout.NORTH);
+        otroColorPanel = TemaVisual.campo("Especifica el color (máximo 50 caracteres)", txtOtroColor);
+        colorControl.add(otroColorPanel, BorderLayout.CENTER);
+        comboMarca.addActionListener(e -> mostrarOtrosCatalogos());
+        comboColor.addActionListener(e -> mostrarOtrosCatalogos());
+        mostrarOtrosCatalogos();
+        campos.add(TemaVisual.campo("Placa", txtPlaca));
+        campos.add(TemaVisual.campo("Color", colorControl));
+        campos.add(TemaVisual.campo("Tipo de vehículo", comboTipo));
+        campos.add(seleccionCliente);
+        campos.add(TemaVisual.campo("Marca", marcaControl));
+        campos.add(TemaVisual.campo("Estado", comboEstado));
+        btnGuardar = new JButton("Guardar");
+        btnLimpiar = new JButton("Limpiar");
+        btnActualizar = new JButton("Actualizar");
+        btnEliminar = new JButton("Eliminar");
+        btnRecargar = new JButton("Recargar");
+        btnRecargar.setToolTipText("Actualizar las listas de clientes, tipos, marcas, colores y estados");
+        TemaVisual.accionPrincipal(btnGuardar);
+        TemaVisual.accionDestructiva(btnEliminar);
+        btnGuardar.addActionListener(e -> guardarVehiculo());
+        btnLimpiar.addActionListener(e -> limpiar());
+        btnActualizar.addActionListener(e -> actualizarVehiculo());
+        btnEliminar.addActionListener(e -> {
+            try { eliminarVehiculo(); }
+            catch(RuntimeException error) { JOptionPane.showMessageDialog(this,error.getMessage(),"No se pudo eliminar",JOptionPane.WARNING_MESSAGE); }
+        });
+        btnRecargar.addActionListener(e -> { try { refrescarCombos(); } catch(RuntimeException error) { JOptionPane.showMessageDialog(this,error.getMessage()); } });
+        panel.add(campos, BorderLayout.CENTER);
+        panel.add(acciones(btnGuardar, btnLimpiar, btnActualizar, btnEliminar, btnRecargar), BorderLayout.SOUTH);
+        return panel;
+    }
 
     private JPanel crearTabla() {
 
-        JPanel panel = new JPanel(new BorderLayout());
-
-        modeloTabla = new DefaultTableModel(
+        modeloTabla = TemaVisual.modeloConsulta(
                 new String[]{
                         "ID",
                         "Placa",
@@ -192,33 +181,30 @@ private JPanel crearFormulario() {
                 ListSelectionModel.SINGLE_SELECTION
         );
 
-        tablaVehiculos.getSelectionModel()
-                .addListSelectionListener(e -> {
-
-                    int fila = tablaVehiculos.getSelectedRow();
-
-                    if (fila >= 0) {
-
-                        vehiculoSeleccionado =
-                                (int) modeloTabla.getValueAt(fila, 0);
-
-                        txtPlaca.setText(
-                                (String) modeloTabla.getValueAt(fila, 1)
-                        );
-                    }
-                });
-
-        JScrollPane scroll = new JScrollPane(tablaVehiculos);
-
-        panel.add(scroll, BorderLayout.CENTER);
-
-        return panel;
+        tablaVehiculos.getSelectionModel().addListSelectionListener(e -> {
+            if(e.getValueIsAdjusting()) return;
+            int fila=tablaVehiculos.getSelectedRow();
+            if(fila<0) { vehiculoSeleccionado=-1; estadoRegistroNuevo(); return; }
+            Vehiculo v=vehiculos.get(tablaVehiculos.convertRowIndexToModel(fila));
+            vehiculoSeleccionado=v.getIdVehiculo(); txtPlaca.setText(v.getPlaca());
+            txtBuscarCliente.setText("");
+            seleccionar(comboCliente,v.getIdCliente()); seleccionar(comboTipo,v.getIdTipo());
+            seleccionar(comboMarca,v.getIdMarca()); seleccionar(comboColor,v.getIdColor()); seleccionar(comboEstado,v.getIdEstado());
+            comboEstado.setEnabled(true);
+            comboEstado.setToolTipText("Puedes cambiar el estado al actualizar el vehículo.");
+        });
+        return listadoResponsable("Vehículos registrados",tablaVehiculos,"vehiculo",()->((Number)tablaVehiculos.getModel().getValueAt(tablaVehiculos.convertRowIndexToModel(tablaVehiculos.getSelectedRow()),0)).intValue(), 60, 100, 180, 110, 110, 110, 110);
     }
 
     private void guardarVehiculo() {
 
         try {
 
+            if (comboCliente.getSelectedItem()==null || comboTipo.getSelectedItem()==null
+                    || comboMarca.getSelectedItem()==null || comboColor.getSelectedItem()==null || comboEstado.getSelectedItem()==null) {
+                JOptionPane.showMessageDialog(this,"Selecciona todos los datos del vehículo. Recarga las opciones si falta alguna.");
+                return;
+            }
             Vehiculo v = new Vehiculo();
 
             v.setPlaca(txtPlaca.getText());
@@ -248,6 +234,7 @@ private JPanel crearFormulario() {
                             comboEstado.getSelectedItem()).getId()
             );
 
+            completarOtrosCatalogos(v);
             boolean ok = controller.crearVehiculo(v);
 
             if (ok) {
@@ -257,6 +244,7 @@ private JPanel crearFormulario() {
                         "Vehículo registrado correctamente"
                 );
 
+                recargarMarcasColores();
                 limpiar();
 
                 cargarVehiculos();
@@ -292,6 +280,11 @@ private JPanel crearFormulario() {
 
         try {
 
+            if (comboCliente.getSelectedItem()==null || comboTipo.getSelectedItem()==null
+                    || comboMarca.getSelectedItem()==null || comboColor.getSelectedItem()==null || comboEstado.getSelectedItem()==null) {
+                JOptionPane.showMessageDialog(this,"Selecciona todos los datos del vehículo. Recarga las opciones si falta alguna.");
+                return;
+            }
             Vehiculo v = new Vehiculo();
 
             v.setIdVehiculo(vehiculoSeleccionado);
@@ -323,6 +316,7 @@ private JPanel crearFormulario() {
                             comboEstado.getSelectedItem()).getId()
             );
 
+            completarOtrosCatalogos(v);
             boolean ok = controller.actualizarVehiculo(v);
 
             if (ok) {
@@ -332,10 +326,11 @@ private JPanel crearFormulario() {
                         "Vehículo actualizado correctamente"
                 );
 
+                recargarMarcasColores();
                 limpiar();
 
                 cargarVehiculos();
-            }
+            } else { JOptionPane.showMessageDialog(this,"No se completó la operación. Recarga el listado y vuelve a intentarlo."); }
 
         } catch (Exception e) {
 
@@ -380,7 +375,7 @@ private JPanel crearFormulario() {
                 limpiar();
 
                 cargarVehiculos();
-            }
+            } else { JOptionPane.showMessageDialog(this,"No se completó la operación. Recarga el listado y vuelve a intentarlo."); }
         }
     }
 
@@ -389,6 +384,7 @@ private JPanel crearFormulario() {
         modeloTabla.setRowCount(0);
 
         List<Vehiculo> lista = controller.listarVehiculos();
+        vehiculos = lista;
 
         for (Vehiculo v : lista) {
 
@@ -406,20 +402,72 @@ private JPanel crearFormulario() {
         }
     }
 
+    private static boolean esOtro(Object option) {
+        return option != null && (option.toString().trim().equalsIgnoreCase("Otra")
+                || option.toString().trim().equalsIgnoreCase("Otro"));
+    }
+
+    private void mostrarOtrosCatalogos() {
+        boolean marca = esOtro(comboMarca.getSelectedItem());
+        boolean color = esOtro(comboColor.getSelectedItem());
+        otraMarcaPanel.setVisible(marca);
+        otroColorPanel.setVisible(color);
+        txtOtraMarca.setEnabled(marca);
+        txtOtroColor.setEnabled(color);
+        if (!marca) txtOtraMarca.setText("");
+        if (!color) txtOtroColor.setText("");
+        revalidate();
+        repaint();
+    }
+
+    private String textoOtro(JTextField field, String label, boolean required) {
+        if (!required) return null;
+        String text = field.getText().strip().replaceAll("\\s+", " ");
+        if (text.isEmpty() || text.length() > 50 || esOtro(text))
+            throw new IllegalArgumentException("Especifica " + label + " de 1 a 50 caracteres.");
+        return text;
+    }
+
+    private void completarOtrosCatalogos(Vehiculo vehiculo) {
+        vehiculo.setOtraMarca(textoOtro(txtOtraMarca, "una marca", esOtro(comboMarca.getSelectedItem())));
+        vehiculo.setOtroColor(textoOtro(txtOtroColor, "un color", esOtro(comboColor.getSelectedItem())));
+    }
+
+    private void recargarMarcasColores() {
+        comboMarca.removeAllItems();
+        comboColor.removeAllItems();
+        cargarMarcas();
+        cargarColores();
+    }
+
     private void cargarClientes() {
+        clientesDisponibles = clienteController.listarClientes().stream()
+                .map(c -> new ClienteWrapper(c.getIdCliente(), c.getNombre(), c.getDocumento()))
+                .toList();
+        filtrarClientes();
+    }
 
-        List<Cliente> lista =
-                clienteController.listarClientes();
+    private static String normalizarCliente(String value) {
+        return Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").toLowerCase(Locale.forLanguageTag("es")).trim();
+    }
 
-        for (Cliente c : lista) {
-
-            comboCliente.addItem(
-                    new ClienteWrapper(
-                            c.getIdCliente(),
-                            c.getNombre()
-                    )
-            );
+    private void filtrarClientes() {
+        ClienteWrapper anterior = (ClienteWrapper) comboCliente.getSelectedItem();
+        String consulta = normalizarCliente(txtBuscarCliente.getText());
+        DefaultComboBoxModel<ClienteWrapper> opciones = new DefaultComboBoxModel<>();
+        ClienteWrapper conservar = null;
+        for (ClienteWrapper cliente : clientesDisponibles) {
+            if (!normalizarCliente(cliente.toString()).contains(consulta)) continue;
+            opciones.addElement(cliente);
+            if (anterior != null && cliente.getId() == anterior.getId()) conservar = cliente;
         }
+        // No elegir otro propietario automáticamente al cambiar el filtro.
+        opciones.setSelectedItem(conservar);
+        comboCliente.setModel(opciones);
+        resumenClientes.setText(opciones.getSize() == 0
+                ? (clientesDisponibles.isEmpty() ? "Registra primero un cliente." : "Sin coincidencias. Cambia la búsqueda.")
+                : opciones.getSize() + " de " + clientesDisponibles.size() + " clientes. Selecciona el propietario.");
     }
 
     private void cargarTipos() {
@@ -482,7 +530,21 @@ private JPanel crearFormulario() {
                     )
             );
         }
+        estadoRegistroNuevo();
     }
+
+    private void estadoRegistroNuevo() {
+        comboEstado.setSelectedIndex(-1);
+        for (int i=0;i<comboEstado.getItemCount();i++) {
+            if (comboEstado.getItemAt(i).toString().trim().equalsIgnoreCase("Activo")) {
+                comboEstado.setSelectedIndex(i);
+                break;
+            }
+        }
+        comboEstado.setEnabled(false);
+        comboEstado.setToolTipText("Los vehículos nuevos se registran como Activo. El estado se cambia al editar.");
+    }
+public void refrescar() { combosCargados=false; cargarTodosLosCombos(); cargarVehiculos(); }
 private boolean combosCargados = false;
 private void refrescarCombos() {
 
@@ -493,6 +555,8 @@ private void refrescarCombos() {
         combosCargados = false; // 🔥 permite recargar limpio
 
         cargarTodosLosCombos();
+        limpiar();
+        cargarVehiculos();
 
         JOptionPane.showMessageDialog(this,
                 "Combos actualizados correctamente");
@@ -524,35 +588,47 @@ private void cargarTodosLosCombos() {
     private void limpiar() {
 
         txtPlaca.setText("");
+        txtBuscarCliente.setText("");
+        comboCliente.setSelectedIndex(-1);
+        txtOtraMarca.setText("");
+        txtOtroColor.setText("");
 
         vehiculoSeleccionado = -1;
 
         tablaVehiculos.clearSelection();
+        estadoRegistroNuevo();
     }
 
+    private interface Identidad { int getId(); }
+    private <T extends Identidad> void seleccionar(JComboBox<T> combo, int id) {
+        combo.setSelectedIndex(-1);
+        for(int i=0;i<combo.getItemCount();i++) if(combo.getItemAt(i).getId()==id) { combo.setSelectedIndex(i); break; }
+    }
     // WRAPPERS
 
-    private static class ClienteWrapper {
+    private static class ClienteWrapper implements Identidad {
 
         private int id;
         private String nombre;
+        private String documento;
 
-        ClienteWrapper(int id, String nombre) {
+        ClienteWrapper(int id, String nombre, String documento) {
             this.id = id;
             this.nombre = nombre;
+            this.documento = documento;
         }
 
-        int getId() {
+        public int getId() {
             return id;
         }
 
         @Override
         public String toString() {
-            return nombre;
+            return nombre + " · " + (documento == null ? "" : documento);
         }
     }
 
-    private static class TipoVehiculoWrapper {
+    private static class TipoVehiculoWrapper implements Identidad {
 
         private int id;
         private String nombre;
@@ -562,7 +638,7 @@ private void cargarTodosLosCombos() {
             this.nombre = nombre;
         }
 
-        int getId() {
+        public int getId() {
             return id;
         }
 
@@ -572,7 +648,7 @@ private void cargarTodosLosCombos() {
         }
     }
 
-    private static class MarcaWrapper {
+    private static class MarcaWrapper implements Identidad {
 
         private int id;
         private String nombre;
@@ -582,7 +658,7 @@ private void cargarTodosLosCombos() {
             this.nombre = nombre;
         }
 
-        int getId() {
+        public int getId() {
             return id;
         }
 
@@ -592,7 +668,7 @@ private void cargarTodosLosCombos() {
         }
     }
 
-    private static class ColorWrapper {
+    private static class ColorWrapper implements Identidad {
 
         private int id;
         private String nombre;
@@ -602,7 +678,7 @@ private void cargarTodosLosCombos() {
             this.nombre = nombre;
         }
 
-        int getId() {
+        public int getId() {
             return id;
         }
 
@@ -612,7 +688,7 @@ private void cargarTodosLosCombos() {
         }
     }
 
-    private static class EstadoVehiculoWrapper {
+    private static class EstadoVehiculoWrapper implements Identidad {
 
         private int id;
         private String nombre;
@@ -622,7 +698,7 @@ private void cargarTodosLosCombos() {
             this.nombre = nombre;
         }
 
-        int getId() {
+        public int getId() {
             return id;
         }
 

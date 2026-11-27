@@ -6,6 +6,7 @@ import java.awt.*;
 public class MenuPrincipal extends JFrame {
 
     public MenuPrincipal() {
+        com.example.security.Sesion.exigir();
 
         setTitle("Sistema Parqueadero");
         setSize(500, 500);

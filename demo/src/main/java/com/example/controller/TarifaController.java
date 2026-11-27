@@ -21,6 +21,8 @@ public class TarifaController {
     public boolean crearTarifa(Tarifa tarifa) {
         return service.crear(tarifa);
     }
+    public boolean actualizarTarifa(Tarifa tarifa) {return service.actualizar(tarifa);}
+    public boolean eliminarTarifa(int id) {return service.eliminar(id);}
 
     /**
      * Lista todas las tarifas vigentes.

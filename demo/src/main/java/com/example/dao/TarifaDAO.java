@@ -12,45 +12,73 @@ import java.util.List;
  */
 public class TarifaDAO {
 
+    private final java.util.function.Supplier<Connection> conexiones;
+    private final java.util.function.Supplier<String> codigos;
+
+    public TarifaDAO() {
+        this(ConexionDB::conectar, () -> "TAR-" + java.util.UUID.randomUUID()
+                .toString().replace("-", "").substring(0, 16).toUpperCase(java.util.Locale.ROOT));
+    }
+
+    TarifaDAO(java.util.function.Supplier<Connection> conexiones, java.util.function.Supplier<String> codigos) {
+        this.conexiones = conexiones;
+        this.codigos = codigos;
+    }
+    public boolean actualizar(Tarifa t) {
+        try(Connection c=conexiones.get()) {
+            if(c==null)throw new SQLException("Sin conexión");
+            try(CallableStatement s=c.prepareCall("{CALL sp_actualizar_tarifa(?,?,?,?,?,?,?,?,?)}")){
+                s.setInt(1,t.getIdTarifa());s.setInt(2,t.getAnio());s.setInt(3,t.getIdTipo());s.setString(4,t.getTipoCobro());s.setInt(5,t.getHorasBase());s.setBigDecimal(6,java.math.BigDecimal.valueOf(t.getValorBase()));s.setBigDecimal(7,java.math.BigDecimal.valueOf(t.getValorHoraAdicional()));s.setString(8,t.getEstado());s.setString(9,t.getDescripcion());
+                s.execute();return true;
+            }
+        }catch(SQLException e){throw ErrorDatos.convertir(e);}
+    }
+    public boolean eliminar(int id) {
+        try(Connection c=conexiones.get()){
+            if(c==null)throw new SQLException("Sin conexión");
+            try(CallableStatement s=c.prepareCall("{CALL sp_eliminar_tarifa(?)}")){s.setInt(1,id);s.execute();return true;}
+        }catch(SQLException e){throw ErrorDatos.convertir(e);}
+    }
+
     /**
      * Inserta una nueva tarifa.
      */
     public boolean insertar(Tarifa t) {
-
-        try {
-
-            Connection conn = ConexionDB.conectar();
+        // El índice UNIQUE existente arbitra también inserciones concurrentes.
+        // No usar MAX+1 ni limitar la búsqueda a las tarifas vigentes.
+        try (Connection conn = conexiones.get()) {
             if (conn == null) return false;
-
-            String sql = "{CALL sp_insertar_tarifa(?,?,?,?,?,?,?,?,?)}";
-
-            CallableStatement cs = conn.prepareCall(sql);
-
-            cs.setString(1, t.getCodigoTarifa());
-            cs.setInt(2, t.getAnio());
-            cs.setInt(3, t.getIdTipo());
-            cs.setString(4, t.getTipoCobro());
-            cs.setInt(5, t.getHorasBase());
-            cs.setDouble(6, t.getValorBase());
-            cs.setDouble(7, t.getValorHoraAdicional());
-            cs.setString(8, t.getEstado());
-            cs.setString(9, t.getDescripcion());
-
-            cs.execute();
-
-            cs.close();
-            conn.close();
-
-            System.out.println("Tarifa insertada correctamente");
-
-            return true;
-
-        } catch (Exception e) {
-
-            System.out.println("Error al insertar tarifa: " + e.getMessage());
-
-            return false;
+            for (int intento = 0; intento < 5; intento++) {
+                String codigo = codigos.get();
+                try (CallableStatement cs = conn.prepareCall("{CALL sp_insertar_tarifa(?,?,?,?,?,?,?,?,?)}")) {
+                    cs.setString(1, codigo);
+                    cs.setInt(2, t.getAnio());
+                    cs.setInt(3, t.getIdTipo());
+                    cs.setString(4, t.getTipoCobro());
+                    cs.setInt(5, t.getHorasBase());
+                    cs.setDouble(6, t.getValorBase());
+                    cs.setDouble(7, t.getValorHoraAdicional());
+                    cs.setString(8, t.getEstado());
+                    cs.setString(9, t.getDescripcion());
+                    cs.execute();
+                    t.setCodigoTarifa(codigo);
+                    return true;
+                } catch (SQLException e) {
+                    if (e.getErrorCode() != 1062) throw e;
+                    // Reintentar solo si se duplicó este código, no otra restricción.
+                    try (CallableStatement ps = conn.prepareCall(
+                            "{CALL sp_existe_codigo_tarifa(?)}")) {
+                        ps.setString(1, codigo);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next()) throw e;
+                        }
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw ErrorDatos.convertir(e);
         }
+        return false;
     }
 
     /**
@@ -65,13 +93,9 @@ public class TarifaDAO {
             Connection conn = ConexionDB.conectar();
             if (conn == null) return tarifas;
 
-            String sql = """
-                    SELECT * FROM tarifa
-                    WHERE estado = 'VIGENTE'
-                    ORDER BY anio DESC, codigo_tarifa
-                    """;
+            String sql = "{CALL sp_listar_tarifas()}";
 
-            PreparedStatement ps = conn.prepareStatement(sql);
+            CallableStatement ps = conn.prepareCall(sql);
 
             ResultSet rs = ps.executeQuery();
 
@@ -90,6 +114,7 @@ public class TarifaDAO {
                 t.setEstado(rs.getString("estado"));
                 t.setDescripcion(rs.getString("descripcion"));
 
+                t.setUtilizada(rs.getBoolean("utilizada"));
                 tarifas.add(t);
             }
 
@@ -116,16 +141,9 @@ public class TarifaDAO {
             Connection conn = ConexionDB.conectar();
             if (conn == null) return null;
 
-            String sql = """
-                    SELECT * FROM tarifa
-                    WHERE id_tipo = ?
-                    AND tipo_cobro = ?
-                    AND estado = 'VIGENTE'
-                    ORDER BY anio DESC
-                    LIMIT 1
-                    """;
+            String sql = "{CALL sp_obtener_tarifa_vigente(?,?)}";
 
-            PreparedStatement ps = conn.prepareStatement(sql);
+            CallableStatement ps = conn.prepareCall(sql);
 
             ps.setInt(1, idTipo);
             ps.setString(2, tipoCobro);

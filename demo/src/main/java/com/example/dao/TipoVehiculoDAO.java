@@ -1,42 +1,21 @@
 package com.example.dao;
-
 import com.example.config.ConexionDB;
 import com.example.model.TipoVehiculo;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.util.ArrayList;
-import java.util.List;
-
+import java.sql.*;
+import java.util.*;
 public class TipoVehiculoDAO {
-
     public List<TipoVehiculo> listar() {
-
-        List<TipoVehiculo> lista = new ArrayList<>();
-
-        try {
-            Connection conn = ConexionDB.conectar();
-
-            String sql = "SELECT * FROM tipo_vehiculo";
-            PreparedStatement ps = conn.prepareStatement(sql);
-
-            ResultSet rs = ps.executeQuery();
-
-            while (rs.next()) {
-
-                TipoVehiculo t = new TipoVehiculo();
-                t.setIdTipo(rs.getInt("id_tipo"));
-                t.setNombre(rs.getString("nombre"));
-                t.setDescripcion(rs.getString("descripcion"));
-
-                lista.add(t);
+        try(Connection c=ConexionDB.conectar()) {
+            if(c==null) throw new IllegalStateException("No se pudo consultar el catálogo.");
+            try(CallableStatement s=c.prepareCall("{CALL sp_listar_tipos_vehiculo()}");ResultSet r=s.executeQuery()) {
+                List<TipoVehiculo> lista=new ArrayList<>();
+                while(r.next()) {
+                    TipoVehiculo item=new TipoVehiculo();item.setIdTipo(r.getInt("id_tipo"));item.setNombre(r.getString("nombre"));
+                    item.setDescripcion(r.getString("descripcion"));
+                    lista.add(item);
+                }
+                return lista;
             }
-
-        } catch (Exception e) {
-            System.out.println("Error TipoVehiculoDAO: " + e.getMessage());
-        }
-
-        return lista;
+        } catch(SQLException e) {throw ErrorDatos.convertir(e);}
     }
 }

@@ -10,8 +10,8 @@ public class Main {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            MainView mainView = new MainView();
-            mainView.setVisible(true);
+            TemaVisual.instalar();
+            new LoginView().setVisible(true);
         });
     }
 }

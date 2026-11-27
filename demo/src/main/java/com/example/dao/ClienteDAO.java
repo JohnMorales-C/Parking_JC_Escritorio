@@ -1,147 +1,44 @@
 package com.example.dao;
-
 import com.example.config.ConexionDB;
 import com.example.model.Cliente;
-
 import java.sql.*;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
-/**
- * DAO para la entidad Cliente.
- * Implementa operaciones CRUD usando procedimientos almacenados.
- */
 public class ClienteDAO {
-
-    /**
-     * Inserta un nuevo cliente usando el procedimiento sp_insertar_cliente.
-     *
-     * @param c Cliente a insertar
-     * @return true si la operación fue exitosa, false en caso contrario
-     */
-    public boolean insertar(Cliente c) {
-        try {
-            Connection conn = ConexionDB.conectar();
-            if (conn == null) return false;
-
-            String sql = "{CALL sp_insertar_cliente(?,?,?,?)}";
-            CallableStatement cs = conn.prepareCall(sql);
-
-            cs.setString(1, c.getNombre());
-            cs.setString(2, c.getDocumento());
-            cs.setString(3, c.getTelefono());
-            cs.setString(4, c.getCorreo());
-
-            cs.execute();
-            cs.close();
-            conn.close();
-
-            System.out.println("Cliente insertado correctamente");
-            return true;
-
-        } catch (Exception e) {
-            System.out.println("Error al insertar cliente: " + e.getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Lista todos los clientes usando el procedimiento sp_listar_clientes.
-     *
-     * @return Lista de clientes registrados
-     */
-    public List<Cliente> listar() {
-        List<Cliente> clientes = new ArrayList<>();
-
-        try {
-            Connection conn = ConexionDB.conectar();
-            if (conn == null) return clientes;
-
-            String sql = "{CALL sp_listar_clientes()}";
-            CallableStatement cs = conn.prepareCall(sql);
-
-            ResultSet rs = cs.executeQuery();
-
-            while (rs.next()) {
-                Cliente c = new Cliente();
-                c.setIdCliente(rs.getInt("id_cliente"));
-                c.setNombre(rs.getString("nombre"));
-                c.setDocumento(rs.getString("documento"));
-                c.setTelefono(rs.getString("telefono"));
-                c.setCorreo(rs.getString("correo"));
-                clientes.add(c);
+    private boolean escribir(Cliente cliente, int id, int operacion) {
+        String sql = switch(operacion) {
+            case 0 -> "{CALL sp_insertar_cliente(?,?,?,?)}";
+            case 1 -> "{CALL sp_actualizar_cliente(?,?,?,?,?)}";
+            default -> "{CALL sp_eliminar_cliente(?)}";
+        };
+        try(Connection c=ConexionDB.conectar()) {
+            if(c==null) throw new IllegalStateException("No se pudo conectar a la base de datos.");
+            try(CallableStatement s=c.prepareCall(sql)) {
+                int p=1;
+                if(operacion!=0) s.setInt(p++,id);
+                if(cliente!=null) {
+                    s.setString(p++,cliente.getNombre()); s.setString(p++,cliente.getDocumento());
+                    s.setString(p++,cliente.getTelefono()); s.setString(p,cliente.getCorreo());
+                }
+                s.execute(); return true;
             }
-
-            rs.close();
-            cs.close();
-            conn.close();
-
-        } catch (Exception e) {
-            System.out.println("Error al listar clientes: " + e.getMessage());
-        }
-
-        return clientes;
+        } catch(SQLException e) { throw ErrorDatos.convertir(e); }
     }
-
-    /**
-     * Actualiza un cliente existente usando el procedimiento sp_actualizar_cliente.
-     *
-     * @param c Cliente con datos actualizados
-     * @return true si la operación fue exitosa, false en caso contrario
-     */
-    public boolean actualizar(Cliente c) {
-        try {
-            Connection conn = ConexionDB.conectar();
-            if (conn == null) return false;
-
-            String sql = "{CALL sp_actualizar_cliente(?,?,?,?,?)}";
-            CallableStatement cs = conn.prepareCall(sql);
-
-            cs.setInt(1, c.getIdCliente());
-            cs.setString(2, c.getNombre());
-            cs.setString(3, c.getDocumento());
-            cs.setString(4, c.getTelefono());
-            cs.setString(5, c.getCorreo());
-
-            cs.execute();
-            cs.close();
-            conn.close();
-
-            System.out.println("Cliente actualizado correctamente");
-            return true;
-
-        } catch (Exception e) {
-            System.out.println("Error al actualizar cliente: " + e.getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Elimina un cliente usando el procedimiento sp_eliminar_cliente.
-     *
-     * @param idCliente ID del cliente a eliminar
-     * @return true si la operación fue exitosa, false en caso contrario
-     */
-    public boolean eliminar(int idCliente) {
-        try {
-            Connection conn = ConexionDB.conectar();
-            if (conn == null) return false;
-
-            String sql = "{CALL sp_eliminar_cliente(?)}";
-            CallableStatement cs = conn.prepareCall(sql);
-
-            cs.setInt(1, idCliente);
-
-            cs.execute();
-            cs.close();
-            conn.close();
-
-            System.out.println("Cliente eliminado correctamente");
-            return true;
-
-        } catch (Exception e) {
-            System.out.println("Error al eliminar cliente: " + e.getMessage());
-            return false;
-        }
+    public boolean insertar(Cliente c) { return escribir(c,0,0); }
+    public boolean actualizar(Cliente c) { return escribir(c,c.getIdCliente(),1); }
+    public boolean eliminar(int id) { return escribir(null,id,2); }
+    public List<Cliente> listar() {
+        try(Connection c=ConexionDB.conectar()) {
+            if(c==null) throw new IllegalStateException("No se pudieron consultar los clientes.");
+            try(CallableStatement s=c.prepareCall("{CALL sp_listar_clientes()}"); ResultSet r=s.executeQuery()) {
+                List<Cliente> lista=new ArrayList<>();
+                while(r.next()) {
+                    Cliente item=new Cliente(); item.setIdCliente(r.getInt("id_cliente"));
+                    item.setNombre(r.getString("nombre")); item.setDocumento(r.getString("documento"));
+                    item.setTelefono(r.getString("telefono")); item.setCorreo(r.getString("correo")); lista.add(item);
+                }
+                return lista;
+            }
+        } catch(SQLException e) { throw ErrorDatos.convertir(e); }
     }
 }

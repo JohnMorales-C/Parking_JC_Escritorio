@@ -1,0 +1,34 @@
+package com.example.config;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
+public class ConexionDB {
+
+
+    private static final String URL = "jdbc:mysql://127.0.0.1:3306/parqueadero_jc";
+    private static final String USER = "TU_USUARIO_MYSQL";
+    private static final String PASSWORD = "TU_CONTRASENA_MYSQL";
+
+    public static Connection conectar() {
+        Connection conn = null;
+
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+            conn = DriverManager.getConnection(System.getProperty("parqueadero.jdbc.url", URL), USER, PASSWORD);
+            com.example.security.Sesion.establecerAuditoria(conn);
+
+        } catch (ClassNotFoundException e) {
+            System.out.println("Driver no encontrado: " + e.getMessage());
+
+        } catch (SQLException e) {
+            if(conn!=null)try{conn.close();}catch(SQLException ignored){}
+            conn=null;
+            System.out.println("Error de conexión: " + e.getMessage());
+        }
+
+        return conn;
+    }
+}
+

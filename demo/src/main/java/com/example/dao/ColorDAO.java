@@ -1,40 +1,21 @@
 package com.example.dao;
-
 import com.example.config.ConexionDB;
 import com.example.model.Color;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.util.ArrayList;
-import java.util.List;
-
+import java.sql.*;
+import java.util.*;
 public class ColorDAO {
-
     public List<Color> listar() {
-
-        List<Color> lista = new ArrayList<>();
-
-        try {
-            Connection conn = ConexionDB.conectar();
-
-            String sql = "SELECT * FROM color";
-            PreparedStatement ps = conn.prepareStatement(sql);
-
-            ResultSet rs = ps.executeQuery();
-
-            while (rs.next()) {
-                Color c = new Color();
-                c.setIdColor(rs.getInt("id_color"));
-                c.setNombre(rs.getString("nombre"));
-
-                lista.add(c);
+        try(Connection c=ConexionDB.conectar()) {
+            if(c==null) throw new IllegalStateException("No se pudo consultar el catálogo.");
+            try(CallableStatement s=c.prepareCall("{CALL sp_listar_colores()}");ResultSet r=s.executeQuery()) {
+                List<Color> lista=new ArrayList<>();
+                while(r.next()) {
+                    Color item=new Color();item.setIdColor(r.getInt("id_color"));item.setNombre(r.getString("nombre"));
+                    
+                    lista.add(item);
+                }
+                return lista;
             }
-
-        } catch (Exception e) {
-            System.out.println("Error ColorDAO: " + e.getMessage());
-        }
-
-        return lista;
+        } catch(SQLException e) {throw ErrorDatos.convertir(e);}
     }
 }

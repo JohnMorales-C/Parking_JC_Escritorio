@@ -20,7 +20,7 @@ public class IngresoService {
      * @param ingreso Ingreso a registrar
      * @return true si la operación fue exitosa
      */
-    public boolean registrarIngreso(Ingreso ingreso) {
+    public boolean registrarIngreso(Ingreso ingreso) { ingreso.setIdUsuario(com.example.security.Sesion.exigir().id());
         return ingresoDAO.registrarIngreso(ingreso);
     }
 
@@ -29,11 +29,17 @@ public class IngresoService {
      *
      * @param idIngreso ID del ingreso
      * @param fechaSalida Fecha y hora de salida
-     * @param total Total a pagar
+     * @param idTarifa Tarifa seleccionada para el cálculo de salida
      * @return true si la operación fue exitosa
      */
-    public boolean registrarSalida(int idIngreso, LocalDateTime fechaSalida, double total) {
-        return ingresoDAO.registrarSalida(idIngreso, fechaSalida, total);
+    public boolean registrarSalida(int idIngreso, LocalDateTime fechaSalida, int idTarifa,int idMetodo) { com.example.security.Sesion.exigir();
+        if(idMetodo<1) throw new IllegalArgumentException("Selecciona un método de pago activo.");
+        return ingresoDAO.registrarSalida(idIngreso, fechaSalida, idTarifa,idMetodo);
+    }
+    public boolean registrarSalida(int idIngreso, LocalDateTime fechaSalida, int idTarifa,int idMetodo,double totalEsperado) {
+        com.example.security.Sesion.exigir();
+        if(idMetodo<1||!Double.isFinite(totalEsperado)||totalEsperado<0)throw new IllegalArgumentException("Revisa el método y el importe del cobro.");
+        return ingresoDAO.registrarSalida(idIngreso,fechaSalida,idTarifa,idMetodo,totalEsperado);
     }
 
     /**
@@ -41,7 +47,7 @@ public class IngresoService {
      *
      * @return Lista de ingresos
      */
-    public List<Ingreso> listarIngresos() {
+    public List<Ingreso> listarIngresos() { com.example.security.Sesion.exigir();
         return ingresoDAO.listar();
     }
 
@@ -51,7 +57,9 @@ public class IngresoService {
      * @param idVehiculo ID del vehículo
      * @return Ingreso activo o null
      */
-    public Ingreso obtenerIngresoActivo(int idVehiculo) {
+    public Ingreso obtenerIngresoActivo(int idVehiculo) { com.example.security.Sesion.exigir();
         return ingresoDAO.obtenerIngresoActivo(idVehiculo);
     }
+    public java.util.List<com.example.model.Tarifa> tarifasParaSalida(int idIngreso) { com.example.security.Sesion.exigir(); return ingresoDAO.tarifasParaSalida(idIngreso); }
+    public Ingreso obtener(int idIngreso) { com.example.security.Sesion.exigir(); return ingresoDAO.obtener(idIngreso); }
 }

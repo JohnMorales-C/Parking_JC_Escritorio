@@ -11,6 +11,13 @@ public class Vehiculo {
     private int idMarca;
     private int idColor;
     private int idEstado;
+    private String otraMarca;
+    private String otroColor;
+
+    public String getOtraMarca() { return otraMarca; }
+    public void setOtraMarca(String otraMarca) { this.otraMarca = otraMarca; }
+    public String getOtroColor() { return otroColor; }
+    public void setOtroColor(String otroColor) { this.otroColor = otroColor; }
     
     // Campos para mostrar nombres (no son parte de la BD)
     private String cliente;

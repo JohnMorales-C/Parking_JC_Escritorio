@@ -17,7 +17,7 @@ public class EstadoVehiculoService {
      *
      * @return Lista de estados
      */
-    public List<EstadoVehiculo> listar() {
+    public List<EstadoVehiculo> listar() { com.example.security.Sesion.exigir();
         return dao.listar();
     }
 
@@ -27,7 +27,7 @@ public class EstadoVehiculoService {
      *
      * @return Lista de estados
      */
-    public List<EstadoVehiculo> listarEstados() {
+    public List<EstadoVehiculo> listarEstados() { com.example.security.Sesion.exigir();
         return listar();
     }
 }

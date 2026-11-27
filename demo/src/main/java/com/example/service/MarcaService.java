@@ -17,7 +17,7 @@ public class MarcaService {
      *
      * @return Lista de marcas
      */
-    public List<Marca> listar() {
+    public List<Marca> listar() { com.example.security.Sesion.exigir();
         return dao.listar();
     }
 
@@ -27,7 +27,7 @@ public class MarcaService {
      *
      * @return Lista de marcas
      */
-    public List<Marca> listarMarcas() {
+    public List<Marca> listarMarcas() { com.example.security.Sesion.exigir();
         return listar();
     }
 }

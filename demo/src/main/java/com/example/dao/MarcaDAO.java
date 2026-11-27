@@ -1,41 +1,21 @@
 package com.example.dao;
-
 import com.example.config.ConexionDB;
 import com.example.model.Marca;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.util.ArrayList;
-import java.util.List;
-
+import java.sql.*;
+import java.util.*;
 public class MarcaDAO {
-
     public List<Marca> listar() {
-
-        List<Marca> lista = new ArrayList<>();
-
-        try {
-            Connection conn = ConexionDB.conectar();
-
-            String sql = "SELECT * FROM marca";
-            PreparedStatement ps = conn.prepareStatement(sql);
-
-            ResultSet rs = ps.executeQuery();
-
-            while (rs.next()) {
-
-                Marca m = new Marca();
-                m.setIdMarca(rs.getInt("id_marca"));
-                m.setNombre(rs.getString("nombre"));
-
-                lista.add(m);
+        try(Connection c=ConexionDB.conectar()) {
+            if(c==null) throw new IllegalStateException("No se pudo consultar el catálogo.");
+            try(CallableStatement s=c.prepareCall("{CALL sp_listar_marcas()}");ResultSet r=s.executeQuery()) {
+                List<Marca> lista=new ArrayList<>();
+                while(r.next()) {
+                    Marca item=new Marca();item.setIdMarca(r.getInt("id_marca"));item.setNombre(r.getString("nombre"));
+                    
+                    lista.add(item);
+                }
+                return lista;
             }
-
-        } catch (Exception e) {
-            System.out.println("Error MarcaDAO: " + e.getMessage());
-        }
-
-        return lista;
+        } catch(SQLException e) {throw ErrorDatos.convertir(e);}
     }
 }

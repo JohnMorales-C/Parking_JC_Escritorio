@@ -19,7 +19,8 @@ public class VehiculoService {
      * @param vehiculo Vehículo a registrar
      * @return true si la operación fue exitosa
      */
-    public boolean registrar(Vehiculo vehiculo) {
+    public boolean registrar(Vehiculo vehiculo) { com.example.security.Sesion.exigir();
+        validar(vehiculo,true);
         return dao.insertar(vehiculo);
     }
 
@@ -28,7 +29,7 @@ public class VehiculoService {
      *
      * @return Lista de vehículos
      */
-    public List<Vehiculo> listar() {
+    public List<Vehiculo> listar() { com.example.security.Sesion.exigir();
         return dao.listar();
     }
 
@@ -38,7 +39,8 @@ public class VehiculoService {
      * @param vehiculo Vehículo con datos actualizados
      * @return true si la operación fue exitosa
      */
-    public boolean actualizar(Vehiculo vehiculo) {
+    public boolean actualizar(Vehiculo vehiculo) { com.example.security.Sesion.exigir();
+        validar(vehiculo,false);
         return dao.actualizar(vehiculo);
     }
 
@@ -48,7 +50,15 @@ public class VehiculoService {
      * @param idVehiculo ID del vehículo a eliminar
      * @return true si la operación fue exitosa
      */
-    public boolean eliminar(int idVehiculo) {
+    public boolean eliminar(int idVehiculo) { com.example.security.Sesion.exigir();
         return dao.eliminar(idVehiculo);
+    }
+
+    private void validar(Vehiculo v,boolean creando) {
+        v.setPlaca(Validacion.texto(v.getPlaca(),"Placa",10,true).toUpperCase(java.util.Locale.ROOT));
+        v.setOtraMarca(Validacion.texto(v.getOtraMarca(),"Otra marca",50,false));
+        v.setOtroColor(Validacion.texto(v.getOtroColor(),"Otro color",50,false));
+        if(v.getIdCliente()<1 || v.getIdTipo()<1 || v.getIdMarca()<1 || v.getIdColor()<1 || (!creando && v.getIdEstado()<1))
+            throw new IllegalArgumentException("Selecciona cliente, tipo, marca, color y estado.");
     }
 }

@@ -1,0 +1,56 @@
+# Solo se publican las fuentes y los archivos necesarios del escritorio.
+/*
+!/.gitignore
+!/README.md
+!/iniciar.ps1
+!/demo/
+/demo/*
+!/demo/pom.xml
+!/demo/STORED_PROCEDURES.sql
+!/demo/src/
+/demo/src/*
+!/demo/src/main/
+!/demo/src/test/
+
+# Configuraci?n local con credenciales. Se publica ?nicamente la plantilla.
+/demo/src/main/java/com/example/config/ConexionDB.java
+
+# Documentaci?n interna: el ?nico Markdown p?blico es el README de la ra?z.
+*.md
+!/README.md
+
+# Archivos generados, secretos, respaldos y configuraci?n del equipo.
+**/target/
+**/build/
+**/out/
+*.class
+*.jar
+*.war
+*.log
+*.tmp
+*.bak
+*.dump
+*.sql.gz
+.env
+.env.*
+*.local.properties
+database.properties
+database.php
+config.local.php
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+**/.vscode/
+**/.idea/
+**/.github/
+**/.codex/
+**/.agents/
+**/.aws/
+**/.ssh/
+**/.backups/
+**/backups/
+**/.DS_Store
+**/Thumbs.db

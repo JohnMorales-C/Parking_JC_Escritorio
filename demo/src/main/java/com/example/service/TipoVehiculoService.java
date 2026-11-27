@@ -17,7 +17,7 @@ public class TipoVehiculoService {
      *
      * @return Lista de tipos de vehículo
      */
-    public List<TipoVehiculo> listar() {
+    public List<TipoVehiculo> listar() { com.example.security.Sesion.exigir();
         return dao.listar();
     }
 
@@ -27,7 +27,7 @@ public class TipoVehiculoService {
      *
      * @return Lista de tipos de vehículo
      */
-    public List<TipoVehiculo> listarTipos() {
+    public List<TipoVehiculo> listarTipos() { com.example.security.Sesion.exigir();
         return listar();
     }
 }
